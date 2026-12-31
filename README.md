@@ -1,36 +1,82 @@
-# Artifact Retention Check
+# artifact-retention-check
 
-![Artifact Retention Check cover](assets/readme-cover.svg)
+Check build artifact retention policies for expiry, owner, and sensitive output risks.
 
-## Use it when
+It is a small command-line checker with no dependencies. Give it a file of short, plain-language records and it reports the ones that match a known problem.
 
-Check build artifact retention policies for expiry, owner, and sensitive output risks. The command is intentionally direct so it can sit in a local review, a CI step, or a one-off audit.
+## Checks
 
-## Run the sample
+| Rule | Severity | Problem | Suggested fix |
+| --- | --- | --- | --- |
+| `retention-forever` | high | Artifact retention is unbounded | Set retention window |
+| `unknown-owner` | medium | Artifact owner missing | Assign artifact owner |
+| `secrets-possible` | low | Secrets may be in artifacts | Scan and redact artifacts |
+
+## Install
+
+Requires Python 3.11 or newer.
 
 ```bash
 git clone https://github.com/mertefekurt/artifact-retention-check.git
 cd artifact-retention-check
-python -m pip install -e ".[dev]"
+python -m pip install .
+```
+
+## Example
+
+`examples/sample.txt` contains:
+
+```text
+artifact logs retention forever owner unknown secrets possible
+```
+
+```bash
 artifact-retention-check examples/sample.txt
 ```
 
-## Review path
+```text
+# artifact-retention-check report
 
-![Workflow diagram](assets/readme-diagram.svg)
+risk level: **high**
+score: `9`
+records scanned: `1`
 
-## Decision points
+## Findings
 
-| Signal | Level | What it flags | Fix direction |
-| --- | --- | --- | --- |
-| `retention-forever` | high | artifact retention is unbounded | set retention window |
-| `unknown-owner` | medium | artifact owner missing | assign artifact owner |
-| `secrets-possible` | low | secrets may be in artifacts | scan and redact artifacts |
+- **high** `retention-forever` in `line:1`: artifact retention is unbounded
+  - recommendation: set retention window
+- **medium** `unknown-owner` in `line:1`: artifact owner missing
+  - recommendation: assign artifact owner
+- **low** `secrets-possible` in `line:1`: secrets may be in artifacts
+  - recommendation: scan and redact artifacts
+```
 
-## Before a release
+A record that passes every check looks like this:
+
+```text
+artifact logs retention 14d owner devex secrets none
+```
+
+## Options
+
+- Input can be plain text (one record per line), CSV, JSON, or JSONL. The format is taken from the file extension; override it with `--format`.
+- `--json` prints JSON instead of Markdown, and `--out FILE` writes the report to a file.
+- `--fail-on low|medium|high` sets the lowest severity that fails the run (default: `high`).
+
+Exit codes: `0` nothing at or above the threshold, `1` unreadable input, `2` findings at or above the threshold.
+
+## Limitations
+
+The rules are regular expressions over text ([rules.py](src/artifact_retention_check/rules.py)). They recognise specific wording and do not parse real configuration or source files, so a clean report only means that none of these phrases appeared.
+
+## Development
 
 ```bash
-ruff check .
+python -m pip install -e ".[dev]"
 pytest
-python -m artifact_retention_check --help
+ruff check .
 ```
+
+## License
+
+[MIT](LICENSE)
